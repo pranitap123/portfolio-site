@@ -2,7 +2,7 @@
 
 # 🌐 Personal Portfolio Website
 
-A lightweight, zero-dependency developer portfolio showcasing my work in distributed systems, backend engineering, and cloud infrastructure.
+A single-page, 3D animated developer portfolio showcasing my work in distributed systems, backend engineering, and cloud infrastructure.
 
 [![Live Demo](https://img.shields.io/badge/Live_Demo-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://portfolio-site-chi-plum.vercel.app/)
 [![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white)](#)
@@ -17,7 +17,7 @@ A lightweight, zero-dependency developer portfolio showcasing my work in distrib
 This repository contains the source code for my personal developer portfolio. Built as a blazing-fast, single-page vanilla web application, it serves as a central hub for my technical projects, hackathon achievements, and professional background without the overhead of heavy JavaScript frameworks.
 
 **Key Features:**
-* **Zero Dependencies:** Pure HTML and CSS for maximum performance and instant load times.
+* **No Build Step:** One HTML file, with Three.js loaded from a CDN for the scroll-driven 3D scene. All content stays readable without WebGL.
 * **Project Showcase:** Detailed breakdowns of my core backend and distributed systems projects (e.g., Conduit AI, CipherVault).
 * **Responsive UI:** Fluid layout that scales perfectly from mobile devices to desktop monitors.
 * **Vercel Edge Deployment:** Continuously deployed and globally distributed via Vercel.
@@ -34,7 +34,7 @@ This repository contains the source code for my personal developer portfolio. Bu
   <br />
 </div>
 
-* **Frontend:** Vanilla HTML5, CSS3
+* **Frontend:** Vanilla HTML5, CSS3, JavaScript, Three.js
 * **Deployment:** Vercel (CI/CD integrated)
 
 ---
