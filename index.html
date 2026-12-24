@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pranita Panchal | Backend Software Engineer</title>
-<meta name="description" content="Pranita Panchal is a backend software engineer building distributed systems, secure REST APIs and multi-tenant SaaS. Cut alert latency ~150x at Infracore Technologies. 2x national hackathon finalist, published researcher.">
+<meta name="description" content="Pranita Panchal is a backend software engineer building distributed systems, secure REST APIs and multi-tenant SaaS. Cut clock-in API response time ~150x at Infracore Technologies. 2x national hackathon finalist, published researcher.">
 <meta name="theme-color" content="#07060f">
 <link rel="canonical" href="https://portfolio-site-chi-plum.vercel.app/">
 <meta property="og:type" content="profile">
@@ -263,7 +263,7 @@
       <a class="btn" href="https://github.com/pranitap123" target="_blank" rel="noopener">GitHub ↗</a>
     </div>
     <div class="proof">
-      <div><strong>~150x</strong><span>faster alert delivery, shipped at Infracore</span></div>
+      <div><strong>~150x</strong><span>faster clock-in API response, shipped at Infracore</span></div>
       <div><strong>Top 5</strong><span>of 16,000+ at iDEA 2.0, Union Bank of India</span></div>
       <div><strong>IJSREM</strong><span>published researcher, primary co-author</span></div>
     </div>
@@ -276,12 +276,12 @@
 
       <article class="job panel reveal tilt">
         <div class="job-top"><h3>Infracore Technologies</h3><span class="when">Sep 2026 – Present</span></div>
-        <p class="role">Software Developer Intern · Remote, Ahmedabad</p>
+        <p class="role">Software Engineer · Full-time, Remote, Ahmedabad · Dec 2026 – Present<br>Software Developer Intern · Remote · Sep 2026 – Dec 2026, converted to full-time</p>
 
         <div class="latency" id="latency">
           <div class="lat-head">
             <div class="lat-big"><span id="latNum">6,000</span><small>ms</small></div>
-            <div class="lat-note">Alert delivery moved off the request path</div>
+            <div class="lat-note">Clock-in API response, after moving email off the request path</div>
           </div>
           <div class="bar-row"><span>before</span><div class="bar"><i></i></div><span>6,000ms</span></div>
           <div class="bar-row"><span>after</span><div class="bar after"><i></i></div><span>~40ms</span></div>
@@ -328,11 +328,12 @@
       <span class="kicker">LLM API gateway</span>
       <h3>Conduit AI</h3>
       <p class="tagline">Treats model calls like billable infrastructure, not chat requests.</p>
-      <p class="hard"><small>Hard part</small>An immutable per-request ledger, Redis rate limiting and idempotent retries, so burst load can't cause duplicate billing.</p>
+      <p class="hard"><small>Hard part</small>Client retries must never bill twice. With idempotency keys and a PostgreSQL partial unique index, 100 concurrent duplicate requests produced exactly 1 billing record.</p>
       <ul class="points">
-        <li>Per-tenant auth, quotas and workspace-level data isolation.</li>
-        <li>Pino structured logs and request-ID tracing throughout.</li>
-        <li>Fixed cross-origin session failures with a same-origin proxy and hardened cookies.</li>
+        <li>Sustained ~1,100 req/s at ~65ms p95 on cached requests, with ~4ms median overhead on uncached calls, in local load tests with a mock LLM provider.</li>
+        <li>Atomic Redis Lua sliding-window limiter: 200 simultaneous requests against a limit of 20 admitted exactly 20.</li>
+        <li>Traced a retry bug to PostgreSQL JSONB reordering response keys, then fixed it with a migration and wrote the postmortem.</li>
+        <li>Tenant-isolated caching and RBAC, covered by 104 automated tests against live PostgreSQL and Redis in CI.</li>
       </ul>
       <div class="chips"><span>TypeScript</span><span>Fastify</span><span>PostgreSQL</span><span>Kysely</span><span>Redis</span><span>React 19</span><span>Docker</span><span>Railway</span></div>
       <div class="links">
@@ -344,16 +345,16 @@
 
   <section class="project" data-stage="cipher" data-path="/work/ciphervault" style="--accent:#62f0c6">
     <article class="card panel reveal tilt">
-      <span class="kicker">Encrypted storage and secrets</span>
+      <span class="kicker">Encrypted file storage</span>
       <h3>CipherVault</h3>
-      <p class="tagline">File storage where the database never sees a key.</p>
-      <p class="hard"><small>Hard part</small>AES-256 encryption at rest. PostgreSQL holds only metadata and pointers, never key material.</p>
+      <p class="tagline">File storage where every file has its own key.</p>
+      <p class="hard"><small>Hard part</small>Envelope encryption. Each file gets its own AES-256-GCM key, wrapped by a master key, so rotating the master key never re-encrypts file data.</p>
       <ul class="points">
-        <li>RBAC with ownership checks on every read and delete.</li>
-        <li>Audit logging and rate limiting built from scratch to block brute force.</li>
-        <li>Vitest suites for encryption round-trips and RBAC boundaries, across 150+ commits.</li>
+        <li>Tampered files are rejected on decrypt. Moved from AES-CBC to authenticated AES-GCM while keeping legacy files readable.</li>
+        <li>RBAC with roles re-checked in the database on every request, so a demotion applies immediately despite 7-day JWTs.</li>
+        <li>Per-user ownership checks, audit logging and login rate limiting, with Vitest covering tampering, wrong-key and key-rotation cases.</li>
       </ul>
-      <div class="chips"><span>TypeScript</span><span>Express</span><span>PostgreSQL</span><span>Prisma</span><span>AES-256</span><span>JWT</span><span>Docker</span><span>Nginx</span><span>Vitest</span></div>
+      <div class="chips"><span>TypeScript</span><span>Express</span><span>PostgreSQL</span><span>Prisma</span><span>AES-256-GCM</span><span>JWT</span><span>Docker</span><span>Nginx</span><span>Vitest</span></div>
       <div class="links">
         <a class="btn sm solid" href="https://cipher-vault-smoky.vercel.app/" target="_blank" rel="noopener">Live demo ↗</a>
         <a class="btn sm" href="https://github.com/pranitap123/CipherVault" target="_blank" rel="noopener">Code ↗</a>
