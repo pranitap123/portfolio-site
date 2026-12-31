@@ -208,6 +208,12 @@
     .toy{min-height:250px;}
     .win{grid-template-columns:34px minmax(0,1fr);}.win>div,.win>.links{grid-column:2;}
   }
+  @media (max-width:400px){
+    .nav{gap:0;}
+    .nav a{padding:10px 5px;font-size:14px;}
+    .nav a:first-child{margin-right:3px;}
+    .nav button{padding:0;}
+  }
   @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto;}*,*::before{animation:none!important;}}
 </style>
 </head>
