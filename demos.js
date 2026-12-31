@@ -45,14 +45,14 @@ if (typeof document !== 'undefined') {
   /* Conduit: ten retries of one payment */
   $('pay').onclick = async () => {
     const boxes = [...$('reqs').children], safe = $('safe').checked;
-    const gw = new Gateway(() => sleep(300 + Math.random() * 500));
+    const gw = new Gateway(() => sleep(120));
     const show = () => { $('bill').textContent = gw.rows.length; $('billWord').textContent = gw.rows.length === 1 ? 'charge' : 'charges'; };
     $('pay').disabled = $('safe').disabled = true;
     boxes.forEach(b => { b.className = ''; });
     show();
     $('payMsg').textContent = 'Retrying...';
     await Promise.all(boxes.map(async (box, i) => {
-      await sleep(i * 60);
+      await sleep(i * 220); // each retry comes after the last answer, so Conduit can replay it
       box.className = 'sent';
       const r = await gw.handle(safe ? 'payment-1' : null);
       box.className = r.billed ? 'paid' : 'dup';
