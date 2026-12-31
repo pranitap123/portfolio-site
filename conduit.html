@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How I built Conduit AI | Pranita Panchal</title>
+<meta name="description" content="The path of a request through Conduit AI, three design choices and what they cost, and a PostgreSQL bug that broke safe retries.">
+<link rel="canonical" href="https://portfolio-site-chi-plum.vercel.app/conduit.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="How I built Conduit AI">
+<meta property="og:description" content="Three design choices, what they cost, and a PostgreSQL bug that broke safe retries.">
+<meta property="og:url" content="https://portfolio-site-chi-plum.vercel.app/conduit.html">
+<meta property="og:image" content="https://portfolio-site-chi-plum.vercel.app/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script>try{const t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Geist+Mono:wght@400..700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#0d0c11;--card:#141319;--ink:#f3f1f7;--soft:#a5a0b2;--line:#2b2934;--hi:#aca2ff;--good:#5fd99a;--bad:#ff8379;--btn:#f3f1f7;--onbtn:#0d0c11;--tag:#1f1d27;color-scheme:dark;
+    --f:'Geist',system-ui,sans-serif;--m:'Geist Mono',ui-monospace,monospace;}
+  :root[data-theme=light]{--bg:#fbfafc;--card:#fff;--ink:#19171f;--soft:#625d6e;--line:#dcd8e3;--hi:#5a46dc;--good:#12784a;--bad:#c43d34;--btn:#19171f;--onbtn:#fff;--tag:#f0edf5;color-scheme:light;}
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{scroll-behavior:smooth;scroll-padding-top:96px;background:var(--bg);}
+  body{background:var(--bg);color:var(--ink);font:400 17px/1.6 var(--f);overflow-x:clip;}
+  a{color:inherit;text-decoration:none;}
+  button,input{font:inherit;color:inherit;}
+  button{cursor:pointer;}
+  :focus-visible{outline:2px solid var(--hi);outline-offset:3px;border-radius:6px;}
+  h1,h2,h3{line-height:1.15;letter-spacing:-.025em;text-wrap:balance;}
+  .i{width:18px;height:18px;fill:currentColor;flex:none;}
+  .ln{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+  .page{width:min(100% - 40px,760px);margin:0 auto;}
+  .back{display:inline-flex;align-items:center;gap:12px;margin:22px 0 44px;min-height:44px;font-weight:600;color:var(--soft);}
+  .back:hover{color:var(--ink);}
+  .back svg{width:32px;height:32px;border-radius:9px;display:block;}
+  h1{font-size:clamp(2rem,5.6vw,2.62rem);font-weight:700;letter-spacing:-.04em;line-height:1.08;}
+  h2{font-size:1.65rem;margin-bottom:10px;}
+  h3{font-size:1.12rem;}
+  section{padding-top:64px;}
+  .lead{margin-top:16px;color:var(--soft);font-size:1.09rem;}
+  .sub{color:var(--soft);margin-bottom:20px;}
+  p b,.lead b{color:var(--ink);font-weight:600;}
+  .links{display:flex;flex-wrap:wrap;gap:2px 18px;margin-top:14px;}
+  .links a,.more a{display:inline-flex;gap:6px;align-items:center;min-height:40px;font-weight:600;font-size:15.5px;}
+  .links a:hover,.more a:hover{color:var(--hi);}
+  .links .i,.more .i{width:15px;height:15px;}
+  .tag{display:inline-block;padding:2px 9px;border-radius:8px;background:var(--tag);font-weight:500;font-size:14px;margin-top:6px;}
+  .flow{list-style:none;counter-reset:n;border:1px solid var(--line);border-radius:18px;background:var(--card);overflow:hidden;}
+  .flow li{counter-increment:n;position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 24px;align-items:center;padding:16px 22px 16px 70px;}
+  .flow li+li{border-top:1px solid var(--line);}
+  .flow li::before{content:counter(n);position:absolute;z-index:1;left:22px;top:50%;margin-top:-14px;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--hi);color:var(--bg);font:600 14px/1 var(--m);}
+  .flow li::after{content:'';position:absolute;left:35px;top:0;bottom:-1px;width:2px;background:var(--hi);opacity:.4;}
+  .flow li:first-child::after{top:50%;}
+  .flow li:last-child::after{bottom:50%;}
+  .flow p{color:var(--soft);font-size:15.5px;line-height:1.5;}
+  .choice{border:1px solid var(--line);border-radius:18px;background:var(--card);padding:22px 24px 12px;margin-bottom:14px;}
+  .choice>p{color:var(--soft);margin-top:8px;}
+  .choice .more{margin-top:6px;color:var(--ink);}
+  dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 24px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line);font-size:15.5px;line-height:1.5;}
+  dt{font-weight:600;}
+  dd{color:var(--soft);}
+  .story p{color:var(--soft);margin-top:14px;}
+  .code{margin-top:18px;border:1px solid var(--line);border-radius:14px;background:var(--card);padding:16px 18px;font:400 14px/1.6 var(--m);}
+  .code span{display:block;color:var(--soft);font-family:var(--f);font-weight:600;}
+  .code code{display:block;font:inherit;overflow-wrap:anywhere;margin-bottom:12px;}
+  .code code:last-child{margin:0;}
+  .code mark{background:none;color:var(--bad);font-weight:600;}
+  .limits{list-style:none;}
+  .limits li{padding:12px 0;border-top:1px solid var(--line);color:var(--soft);}
+  .limits b{color:var(--ink);font-weight:600;}
+  footer{padding:64px 0 90px;}
+  .btn{display:inline-flex;align-items:center;min-height:44px;padding:0 17px;border-radius:11px;font-weight:600;font-size:15.5px;background:var(--btn);color:var(--onbtn);margin-top:16px;}
+  .btn:hover{opacity:.88;}
+  @media (max-width:660px){
+    .flow li{grid-template-columns:minmax(0,1fr);padding:16px 16px 16px 58px;}
+    .flow li::before{left:14px;}.flow li::after{left:27px;}
+    dl{grid-template-columns:minmax(0,1fr);}
+  }
+  @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto;}}
+</style>
+</head>
+<body>
+<div class="page">
+<a class="back" href="index.html#projects"><svg class="avatar" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect width="16" height="16" fill="#ffc9a3"/><rect x="4" y="1" width="8" height="1" fill="#2a1b2e"/><rect x="3" y="2" width="10" height="1" fill="#2a1b2e"/><rect x="2" y="3" width="12" height="1" fill="#2a1b2e"/><rect x="2" y="4" width="4" height="1" fill="#2a1b2e"/><rect x="6" y="4" width="2" height="1" fill="#d99a6c"/><rect x="8" y="4" width="6" height="1" fill="#2a1b2e"/><rect x="2" y="5" width="2" height="1" fill="#2a1b2e"/><rect x="4" y="5" width="8" height="1" fill="#d99a6c"/><rect x="12" y="5" width="2" height="1" fill="#2a1b2e"/><rect x="2" y="6" width="2" height="1" fill="#2a1b2e"/><rect x="4" y="6" width="2" height="1" fill="#4a2c2f"/><rect x="6" y="6" width="4" height="1" fill="#d99a6c"/><rect x="10" y="6" width="2" height="1" fill="#4a2c2f"/><rect x="12" y="6" width="2" height="1" fill="#2a1b2e"/><rect x="2" y="7" width="2" height="1" fill="#2a1b2e"/><rect x="4" y="7" width="1" height="1" fill="#d99a6c"/><rect x="5" y="7" width="1" height="1" fill="#d99a6c"/><rect x="5" y="7" width="1" height="1" fill="#1b1220" class="eye"/><rect x="6" y="7" width="4" height="1" fill="#d99a6c"/><rect x="10" y="7" width="1" height="1" fill="#d99a6c"/><rect x="10" y="7" width="1" height="1" fill="#1b1220" class="eye"/><rect x="11" y="7" width="1" height="1" fill="#d99a6c"/><rect x="12" y="7" width="2" height="1" fill="#2a1b2e"/><rect x="2" y="8" width="2" height="1" fill="#2a1b2e"/><rect x="4" y="8" width="1" height="1" fill="#d99a6c"/><rect x="5" y="8" width="1" height="1" fill="#d99a6c"/><rect x="5" y="8" width="1" height="1" fill="#1b1220" class="eye"/><rect x="6" y="8" width="4" height="1" fill="#d99a6c"/><rect x="10" y="8" width="1" height="1" fill="#d99a6c"/><rect x="10" y="8" width="1" height="1" fill="#1b1220" class="eye"/><rect x="11" y="8" width="1" height="1" fill="#d99a6c"/><rect x="12" y="8" width="2" height="1" fill="#2a1b2e"/><rect x="2" y="9" width="2" height="1" fill="#2a1b2e"/><rect x="4" y="9" width="1" height="1" fill="#e58a78"/><rect x="5" y="9" width="6" height="1" fill="#d99a6c"/><rect x="11" y="9" width="1" height="1" fill="#e58a78"/><rect x="12" y="9" width="2" height="1" fill="#2a1b2e"/><rect x="2" y="10" width="2" height="1" fill="#2a1b2e"/><rect x="4" y="10" width="3" height="1" fill="#d99a6c"/><rect x="7" y="10" width="2" height="1" fill="#a8453f"/><rect x="9" y="10" width="3" height="1" fill="#d99a6c"/><rect x="12" y="10" width="2" height="1" fill="#2a1b2e"/><rect x="2" y="11" width="3" height="1" fill="#2a1b2e"/><rect x="5" y="11" width="6" height="1" fill="#d99a6c"/><rect x="11" y="11" width="3" height="1" fill="#2a1b2e"/><rect x="2" y="12" width="4" height="1" fill="#2a1b2e"/><rect x="6" y="12" width="4" height="1" fill="#d99a6c"/><rect x="10" y="12" width="4" height="1" fill="#2a1b2e"/><rect x="2" y="13" width="2" height="1" fill="#2a1b2e"/><rect x="4" y="13" width="3" height="1" fill="#6f5cf0"/><rect x="7" y="13" width="2" height="1" fill="#d99a6c"/><rect x="9" y="13" width="3" height="1" fill="#6f5cf0"/><rect x="12" y="13" width="2" height="1" fill="#2a1b2e"/><rect x="2" y="14" width="1" height="1" fill="#2a1b2e"/><rect x="3" y="14" width="10" height="1" fill="#6f5cf0"/><rect x="13" y="14" width="1" height="1" fill="#2a1b2e"/><rect x="1" y="15" width="14" height="1" fill="#6f5cf0"/></svg>Back to projects</a>
+<main>
+<header>
+  <h1>How I built Conduit AI</h1>
+  <p class="lead">Conduit sits between an app and the AI models it calls. It checks who is asking, limits how much they use, switches providers when one fails, and writes down <b>what every request cost</b>. Here is how it works, what I chose and what I gave up.</p>
+  <div class="links"><a href="https://github.com/pranitap123/conduit-ai" target="_blank" rel="noopener">Code<svg class="i ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8"/></svg></a><a href="https://github.com/pranitap123/conduit-ai#decision-records" target="_blank" rel="noopener">All 15 decisions<svg class="i ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8"/></svg></a></div>
+</header>
+
+<section>
+  <h2>The path of one request</h2>
+  <p class="sub">Six steps, in order, and what happens when one ends early or goes wrong.</p>
+  <ol class="flow">
+<li><div><h3>Check the API key</h3><span class="tag">PostgreSQL</span></div><p>Unknown, revoked or expired: <b>401</b>, with the same message for each.</p></li>
+<li><div><h3>Seen this request before?</h3><span class="tag">PostgreSQL</span></div><p>Yes: send back the <b>stored answer</b>, with no new charge.</p></li>
+<li><div><h3>Under the rate limit?</h3><span class="tag">Redis</span></div><p>Over it: <b>429</b>. Redis unreachable: <b>503</b>.</p></li>
+<li><div><h3>Already in the cache?</h3><span class="tag">Redis</span></div><p>Yes: answer from cache at <b>zero cost</b>.</p></li>
+<li><div><h3>Ask the AI provider</h3><span class="tag">Primary, then standby</span></div><p>A timeout or outage moves on to the <b>next provider</b>.</p></li>
+<li><div><h3>Write the bill</h3><span class="tag">PostgreSQL</span></div><p>Failures and refusals are <b>recorded too</b>, so the ledger can be checked against an invoice.</p></li>
+  </ol>
+</section>
+
+<section>
+  <h2>Three choices, and what they cost</h2>
+  <p class="sub">Every one of these has a downside I accepted on purpose.</p>
+<article class="choice"><h3>When Redis is down, refuse requests</h3><p>With no counter there is no limit, and unlimited traffic is unlimited spending. A client can retry a 503. Nobody can un-spend the money.</p><dl><div><dt>Instead of</dt><dd>Letting everything through.</dd></div><div><dt>What it costs</dt><dd>If Redis goes down, so does the gateway.</dd></div></dl><p class="more"><a href="https://github.com/pranitap123/conduit-ai/blob/main/docs/decisions/ADR-004-rate-limiting.md" target="_blank" rel="noopener">Full decision<svg class="i ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8"/></svg></a></p></article>
+<article class="choice"><h3>Move a failing provider to the back, never block it</h3><p>After 3 failures in a row, a provider is tried last for 30 seconds. If that verdict is wrong, requests still get through.</p><dl><div><dt>Instead of</dt><dd>A classic circuit breaker that refuses calls.</dd></div><div><dt>What it costs</dt><dd>Each server learns about an outage on its own.</dd></div></dl><p class="more"><a href="https://github.com/pranitap123/conduit-ai/blob/main/docs/decisions/ADR-010-provider-failover.md" target="_blank" rel="noopener">Full decision<svg class="i ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8"/></svg></a></p></article>
+<article class="choice"><h3>Let the database keep customers apart</h3><p>PostgreSQL row-level security returns nothing extra when a dashboard query forgets its filter. People forget; the database does not.</p><dl><div><dt>Instead of</dt><dd>Trusting every query to filter by customer.</dd></div><div><dt>What it costs</dt><dd>Two extra round trips for each dashboard query.</dd></div></dl><p class="more"><a href="https://github.com/pranitap123/conduit-ai/blob/main/docs/decisions/ADR-013-row-level-security.md" target="_blank" rel="noopener">Full decision<svg class="i ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8"/></svg></a></p></article>
+</section>
+
+<section class="story">
+  <h2>The bug: same data, different bytes</h2>
+  <p>If an app retries a request, Conduit should send back <b>the same answer</b>, not a similar one. I stored answers in PostgreSQL as <b>JSONB</b>, the type most people reach for. Then two of my tests failed.</p>
+  <div class="code"><span>First answer</span><code>{"object":"chat.completion","model":"gpt-4o","id":"c1"}</code><span>Answer to the retry</span><code>{<mark>"id": "c1"</mark>, "model": "gpt-4o", <mark>"object": "chat.completion"</mark>}</code></div>
+  <p>JSONB doesn't keep your text. It stores its own version and rebuilds the JSON when you read it, so the keys came back in a new order. To a person it looks the same. To an app that checks a signature or a hash, it's a different answer.</p>
+  <p>The fix was one forward-only migration, from <b>JSONB to JSON</b>, which keeps the exact text. My tests caught it before release because they compare the raw response, not the parsed data.</p>
+  <p><b>What I took from it:</b> ask whether a column holds data you search or bytes you must return.</p>
+  <div class="links"><a href="https://github.com/pranitap123/conduit-ai/blob/main/docs/postmortems/001-jsonb-broke-idempotent-replay.md" target="_blank" rel="noopener">Full postmortem<svg class="i ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8"/></svg></a></div>
+</section>
+
+<section>
+  <h2>What it doesn't do yet</h2>
+  <ul class="limits">
+    <li><b>No real customer traffic.</b> The speed and outage results come from local tests with a mock AI provider.</li>
+    <li><b>A provider that times out may still charge.</b> It never reports that cost, so Conduit records the failed attempt to check against the invoice.</li>
+    <li><b>Retries sent at the same moment can each reach the provider.</b> They all get the same answer, and every call is recorded with its cost.</li>
+  </ul>
+</section>
+</main>
+<footer>
+  <h2>Want to talk through any of this?</h2>
+  <a class="btn" href="mailto:pranitap3022@gmail.com">pranitap3022@gmail.com</a>
+</footer>
+</div>
+</body>
+</html>
