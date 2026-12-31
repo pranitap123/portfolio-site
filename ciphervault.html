@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How I built CipherVault | Pranita Panchal</title>
+<meta name="description" content="The path of one download through CipherVault, three design choices and what they cost, and a key rotation bug that could have locked old files for good.">
+<link rel="canonical" href="https://portfolio-site-chi-plum.vercel.app/ciphervault.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="How I built CipherVault">
+<meta property="og:description" content="Three design choices, what they cost, and a key rotation bug that could have locked old files for good.">
+<meta property="og:url" content="https://portfolio-site-chi-plum.vercel.app/ciphervault.html">
+<meta property="og:image" content="https://portfolio-site-chi-plum.vercel.app/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script>try{const t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Geist+Mono:wght@400..700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#0d0c11;--card:#141319;--ink:#f3f1f7;--soft:#a5a0b2;--line:#2b2934;--hi:#aca2ff;--good:#5fd99a;--bad:#ff8379;--btn:#f3f1f7;--onbtn:#0d0c11;--tag:#1f1d27;color-scheme:dark;
+    --f:'Geist',system-ui,sans-serif;--m:'Geist Mono',ui-monospace,monospace;}
+  :root[data-theme=light]{--bg:#fbfafc;--card:#fff;--ink:#19171f;--soft:#625d6e;--line:#dcd8e3;--hi:#5a46dc;--good:#12784a;--bad:#c43d34;--btn:#19171f;--onbtn:#fff;--tag:#f0edf5;color-scheme:light;}
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{scroll-behavior:smooth;scroll-padding-top:96px;background:var(--bg);}
+  body{background:var(--bg);color:var(--ink);font:400 17px/1.6 var(--f);overflow-x:clip;}
+  a{color:inherit;text-decoration:none;}
+  button,input{font:inherit;color:inherit;}
+  button{cursor:pointer;}
+  :focus-visible{outline:2px solid var(--hi);outline-offset:3px;border-radius:6px;}
+  h1,h2,h3{line-height:1.15;letter-spacing:-.025em;text-wrap:balance;}
+  .i{width:18px;height:18px;fill:currentColor;flex:none;}
+  .ln{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+  .page{width:min(100% - 40px,760px);margin:0 auto;}
+  .back{display:inline-flex;align-items:center;gap:12px;margin:22px 0 44px;min-height:44px;font-weight:600;color:var(--soft);}
+  .back:hover{color:var(--ink);}
+  .back svg{width:32px;height:32px;border-radius:9px;display:block;}
+  h1{font-size:clamp(2rem,5.6vw,2.62rem);font-weight:700;letter-spacing:-.04em;line-height:1.08;}
+  h2{font-size:1.65rem;margin-bottom:10px;}
+  h3{font-size:1.12rem;}
+  section{padding-top:64px;}
+  .lead{margin-top:16px;color:var(--soft);font-size:1.09rem;}
+  .sub{color:var(--soft);margin-bottom:20px;}
+  p b,.lead b{color:var(--ink);font-weight:600;}
+  .links{display:flex;flex-wrap:wrap;gap:2px 18px;margin-top:14px;}
+  .links a,.more a{display:inline-flex;gap:6px;align-items:center;min-height:40px;font-weight:600;font-size:15.5px;}
+  .links a:hover,.more a:hover{color:var(--hi);}
+  .links .i,.more .i{width:15px;height:15px;}
+  .tag{display:inline-block;padding:2px 9px;border-radius:8px;background:var(--tag);font-weight:500;font-size:14px;margin-top:6px;}
+  .flow{list-style:none;counter-reset:n;border:1px solid var(--line);border-radius:18px;background:var(--card);overflow:hidden;}
+  .flow li{counter-increment:n;position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 24px;align-items:center;padding:16px 22px 16px 70px;}
+  .flow li+li{border-top:1px solid var(--line);}
+  .flow li::before{content:counter(n);position:absolute;z-index:1;left:22px;top:50%;margin-top:-14px;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--hi);color:var(--bg);font:600 14px/1 var(--m);}
+  .flow li::after{content:'';position:absolute;left:35px;top:0;bottom:-1px;width:2px;background:var(--hi);opacity:.4;}
+  .flow li:first-child::after{top:50%;}
+  .flow li:last-child::after{bottom:50%;}
+  .flow p{color:var(--soft);font-size:15.5px;line-height:1.5;}
+  .choice{border:1px solid var(--line);border-radius:18px;background:var(--card);padding:22px 24px 12px;margin-bottom:14px;}
+  .choice>p{color:var(--soft);margin-top:8px;}
+  .choice .more{margin-top:6px;color:var(--ink);}
+  dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 24px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line);font-size:15.5px;line-height:1.5;}
+  dt{font-weight:600;}
+  dd{color:var(--soft);}
+  .story p{color:var(--soft);margin-top:14px;}
+  .code{margin-top:18px;border:1px solid var(--line);border-radius:14px;background:var(--card);padding:16px 18px;font:400 14px/1.6 var(--m);}
+  .code span{display:block;color:var(--soft);font-family:var(--f);font-weight:600;}
+  .code code{display:block;font:inherit;overflow-wrap:anywhere;margin-bottom:12px;}
+  .code code:last-child{margin:0;}
+  .code mark{background:none;color:var(--bad);font-weight:600;}
+  .limits{list-style:none;}
+  .limits li{padding:12px 0;border-top:1px solid var(--line);color:var(--soft);}
+  .limits b{color:var(--ink);font-weight:600;}
+  footer{padding:64px 0 90px;}
+  .btn{display:inline-flex;align-items:center;min-height:44px;padding:0 17px;border-radius:11px;font-weight:600;font-size:15.5px;background:var(--btn);color:var(--onbtn);margin-top:16px;}
+  .btn:hover{opacity:.88;}
+  @media (max-width:660px){
+    .flow li{grid-template-columns:minmax(0,1fr);padding:16px 16px 16px 58px;}
+    .flow li::before{left:14px;}.flow li::after{left:27px;}
+    dl{grid-template-columns:minmax(0,1fr);}
+  }
+  @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto;}}
+</style>
+</head>
+<body>
+<div class="page">
+<a class="back" href="index.html#projects"><svg class="avatar" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect width="16" height="16" fill="#ffc9a3"/><rect x="4" y="1" width="8" height="1" fill="#2a1b2e"/><rect x="3" y="2" width="10" height="1" fill="#2a1b2e"/><rect x="2" y="3" width="12" height="1" fill="#2a1b2e"/><rect x="2" y="4" width="4" height="1" fill="#2a1b2e"/><rect x="6" y="4" width="2" height="1" fill="#d99a6c"/><rect x="8" y="4" width="6" height="1" fill="#2a1b2e"/><rect x="2" y="5" width="2" height="1" fill="#2a1b2e"/><rect x="4" y="5" width="8" height="1" fill="#d99a6c"/><rect x="12" y="5" width="2" height="1" fill="#2a1b2e"/><rect x="2" y="6" width="2" height="1" fill="#2a1b2e"/><rect x="4" y="6" width="2" height="1" fill="#4a2c2f"/><rect x="6" y="6" width="4" height="1" fill="#d99a6c"/><rect x="10" y="6" width="2" height="1" fill="#4a2c2f"/><rect x="12" y="6" width="2" height="1" fill="#2a1b2e"/><rect x="2" y="7" width="2" height="1" fill="#2a1b2e"/><rect x="4" y="7" width="1" height="1" fill="#d99a6c"/><rect x="5" y="7" width="1" height="1" fill="#d99a6c"/><rect x="5" y="7" width="1" height="1" fill="#1b1220" class="eye"/><rect x="6" y="7" width="4" height="1" fill="#d99a6c"/><rect x="10" y="7" width="1" height="1" fill="#d99a6c"/><rect x="10" y="7" width="1" height="1" fill="#1b1220" class="eye"/><rect x="11" y="7" width="1" height="1" fill="#d99a6c"/><rect x="12" y="7" width="2" height="1" fill="#2a1b2e"/><rect x="2" y="8" width="2" height="1" fill="#2a1b2e"/><rect x="4" y="8" width="1" height="1" fill="#d99a6c"/><rect x="5" y="8" width="1" height="1" fill="#d99a6c"/><rect x="5" y="8" width="1" height="1" fill="#1b1220" class="eye"/><rect x="6" y="8" width="4" height="1" fill="#d99a6c"/><rect x="10" y="8" width="1" height="1" fill="#d99a6c"/><rect x="10" y="8" width="1" height="1" fill="#1b1220" class="eye"/><rect x="11" y="8" width="1" height="1" fill="#d99a6c"/><rect x="12" y="8" width="2" height="1" fill="#2a1b2e"/><rect x="2" y="9" width="2" height="1" fill="#2a1b2e"/><rect x="4" y="9" width="1" height="1" fill="#e58a78"/><rect x="5" y="9" width="6" height="1" fill="#d99a6c"/><rect x="11" y="9" width="1" height="1" fill="#e58a78"/><rect x="12" y="9" width="2" height="1" fill="#2a1b2e"/><rect x="2" y="10" width="2" height="1" fill="#2a1b2e"/><rect x="4" y="10" width="3" height="1" fill="#d99a6c"/><rect x="7" y="10" width="2" height="1" fill="#a8453f"/><rect x="9" y="10" width="3" height="1" fill="#d99a6c"/><rect x="12" y="10" width="2" height="1" fill="#2a1b2e"/><rect x="2" y="11" width="3" height="1" fill="#2a1b2e"/><rect x="5" y="11" width="6" height="1" fill="#d99a6c"/><rect x="11" y="11" width="3" height="1" fill="#2a1b2e"/><rect x="2" y="12" width="4" height="1" fill="#2a1b2e"/><rect x="6" y="12" width="4" height="1" fill="#d99a6c"/><rect x="10" y="12" width="4" height="1" fill="#2a1b2e"/><rect x="2" y="13" width="2" height="1" fill="#2a1b2e"/><rect x="4" y="13" width="3" height="1" fill="#6f5cf0"/><rect x="7" y="13" width="2" height="1" fill="#d99a6c"/><rect x="9" y="13" width="3" height="1" fill="#6f5cf0"/><rect x="12" y="13" width="2" height="1" fill="#2a1b2e"/><rect x="2" y="14" width="1" height="1" fill="#2a1b2e"/><rect x="3" y="14" width="10" height="1" fill="#6f5cf0"/><rect x="13" y="14" width="1" height="1" fill="#2a1b2e"/><rect x="1" y="15" width="14" height="1" fill="#6f5cf0"/></svg>Back to projects</a>
+<main>
+<header>
+  <h1>How I built CipherVault</h1>
+  <p class="lead">CipherVault stores files so that a stolen disk or a leaked database is <b>not enough to read them</b>. Here is how it works, what I chose and what I gave up.</p>
+  <div class="links"><a href="https://cipher-vault-smoky.vercel.app/" target="_blank" rel="noopener">Live<svg class="i ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8"/></svg></a><a href="https://github.com/pranitap123/CipherVault" target="_blank" rel="noopener">Code<svg class="i ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8"/></svg></a></div>
+</header>
+
+<section>
+  <h2>The path of one download</h2>
+  <p class="sub">Six steps between asking for a file and getting it back.</p>
+  <ol class="flow">
+<li><div><h3>Check the login token</h3><span class="tag">JWT</span></div><p>Missing, forged or expired: <b>401</b>.</p></li>
+<li><div><h3>Look up the user</h3><span class="tag">PostgreSQL</span></div><p>The account and its role are read <b>fresh every time</b>, not trusted from the token.</p></li>
+<li><div><h3>Is this file yours?</h3><span class="tag">PostgreSQL</span></div><p>No: the request is <b>refused</b>, even with the right file ID.</p></li>
+<li><div><h3>Unlock the file's own key</h3><span class="tag">Master key</span></div><p>Every file has a different key, stored <b>locked</b> under one master key.</p></li>
+<li><div><h3>Decrypt and check for changes</h3><span class="tag">AES-256-GCM</span></div><p>If one bit was altered: an <b>error, never a damaged file</b>.</p></li>
+<li><div><h3>Record it, then send the file</h3><span class="tag">PostgreSQL</span></div><p>The audit log keeps <b>who, what and when</b>.</p></li>
+  </ol>
+</section>
+
+<section>
+  <h2>Three choices, and what they cost</h2>
+  <p class="sub">Every one of these has a downside I accepted on purpose.</p>
+<article class="choice"><h3>Give every file its own key</h3><p>The master key only locks those small keys, never the files. Changing it means re-locking 32 bytes per file: 10,000 files took about 15 seconds in a local test.</p><dl><div><dt>Instead of</dt><dd>Encrypting every file with one shared key.</dd></div><div><dt>What it costs</dt><dd>More to store and protect: lose a file's locked key and that file can't be opened.</dd></div></dl><p class="more"><a href="https://github.com/pranitap123/CipherVault/blob/main/backend/src/services/encryption.service.ts" target="_blank" rel="noopener">See the code<svg class="i ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8"/></svg></a></p></article>
+<article class="choice"><h3>Check the role on every request</h3><p>Login tokens on the current version last 7 days. If the role lived inside one, a removed admin could stay an admin for a week. Reading it from the database makes the change apply on the next request.</p><dl><div><dt>Instead of</dt><dd>Putting the role in the token.</dd></div><div><dt>What it costs</dt><dd>One extra database lookup on every request.</dd></div></dl><p class="more"><a href="https://github.com/pranitap123/CipherVault/blob/main/backend/src/middlewares/authenticate.ts" target="_blank" rel="noopener">See the code<svg class="i ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8"/></svg></a></p></article>
+<article class="choice"><h3>Keep reading the old format, never write it</h3><p>The first version used AES-CBC, which can't tell when a file was changed. New uploads use AES-GCM, and old files still open: 10,000 of 10,000 in my test.</p><dl><div><dt>Instead of</dt><dd>Re-encrypting every old file during the upgrade.</dd></div><div><dt>What it costs</dt><dd>Two ways to decrypt, and old files have no tamper check until they are upgraded.</dd></div></dl><p class="more"><a href="https://github.com/pranitap123/CipherVault/blob/main/backend/src/services/encryption.service.ts" target="_blank" rel="noopener">See the code<svg class="i ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8"/></svg></a></p></article>
+</section>
+
+<section class="story">
+  <h2>The bug: a key change that said it worked</h2>
+  <p>Changing the master key is meant to be routine. My script re-locked every file's key, printed a success message and told you to switch to the new key.</p>
+  <p>But it only looked at files in the <b>new format</b>. Old files have no key of their own, because the master key encrypted them directly. The script skipped them without a word.</p>
+  <div class="code"><span>What the script selected</span><code>where: { <mark>encVersion: 2</mark> }</code><span>What it said at the end</span><code>All keys rotated successfully. Update MASTER_KEY to NEW_MASTER_KEY</code></div>
+  <p>Follow that advice, throw away the old key, and every old file is <b>unreadable for good</b>.</p>
+  <p>I measured what the wrong key does to 10,000 old-format samples: 9,962 failed with an error, and <b>38 "opened" as garbage</b>. AES-CBC has no way to notice.</p>
+  <p>The fix gives each old file its own key and moves it to the new format during the change. The server accepts both master keys until it's done, and running the script twice is safe. It ships in version 2, with a test that opens old and new files before and after the change.</p>
+  <p><b>What I took from it:</b> a job that skips something has to say so. "Success" should count everything, not only what it looked at.</p>
+  <div class="links"><a href="https://github.com/pranitap123/CipherVault/pull/47" target="_blank" rel="noopener">Version 2, with the fix<svg class="i ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L17 7M9 7h8v8"/></svg></a></div>
+</section>
+
+<section>
+  <h2>What it doesn't do yet</h2>
+  <ul class="limits">
+    <li><b>It isn't end-to-end encrypted.</b> The server can decrypt files, so you still have to trust the server.</li>
+    <li><b>The master key is a server setting.</b> A dedicated key service would keep it out of the app's reach.</li>
+    <li><b>Files are limited to 5 MB.</b> They are encrypted in memory, so bigger files would need encrypting in pieces.</li>
+    <li><b>The 10,000-file results come from local tests,</b> not from real users.</li>
+  </ul>
+</section>
+</main>
+<footer>
+  <h2>Want to talk through any of this?</h2>
+  <a class="btn" href="mailto:pranitap3022@gmail.com">pranitap3022@gmail.com</a>
+</footer>
+</div>
+</body>
+</html>
